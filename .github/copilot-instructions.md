@@ -1,8 +1,8 @@
-# AmaHunt 開発ガイド
+# WoodStream ATEM Mini Controller 開発ガイド
 
 ## プロジェクト概要
 
-- AmaHunt は、Amazon.co.jp の検索結果を内蔵ブラウザーで表示し、ユーザー操作で現在のページの商品情報を抽出して、割引商品の確認やアフィリエイトリンクの作成・コピーを行う Windows デスクトップアプリです。
+- WoodStream ATEM Mini Controller は、同一ネットワーク上の ATEM Mini Pro を遠隔操作する Windows デスクトップアプリです。
 - 技術スタックは C#、.NET 10 (`net10.0-windows`)、WPF、MVVM (`CommunityToolkit.Mvvm`)、WebView2 です。既存の構成を維持し、別の UI フレームワークや不要な依存関係を追加しないでください。
 - 商品抽出はユーザーが明示的に実行したときに、現在表示中のページだけを対象にします。自動巡回やバックグラウンドでのページ収集を追加しないでください。
 
@@ -16,7 +16,7 @@
 - `Services/SettingsService.cs`: 設定 JSON と WebView2 ユーザーデータの保存先。
 - `Services/LocalizationService.cs`, `Resources/Strings.ja.xaml`, `Resources/Strings.en.xaml`: UI の日本語・英語リソース。
 - `Services/ThemeService.cs`, `Resources/Theme.Dark.xaml`, `Resources/Theme.Light.xaml`, `App.xaml`: Windows のテーマに連動する配色と共有スタイル。
-- `AmaHunt.csproj`: ターゲット、依存パッケージ、プラットフォーム、バージョン、アプリアイコンの設定。
+- `ATEMController.csproj`: ターゲット、依存パッケージ、プラットフォーム、バージョンの設定。
 
 ## 実装ルール
 
@@ -32,16 +32,16 @@
 ## ビルドとバージョン
 
 - 開発には .NET 10 SDK と WebView2 Runtime が必要です。
-- ビルド・実行時は `AmaHunt.csproj` の `x64` / `ARM64` プラットフォームを明示してください。
+- ビルド・実行時は `ATEMController.csproj` の `x64` / `ARM64` プラットフォームを明示してください。
 
 ```powershell
-dotnet restore AmaHunt.sln
-dotnet build AmaHunt.sln -p:Platform=x64 -c Release
-dotnet run --project AmaHunt.csproj -p:Platform=x64 -c Release
+dotnet restore ATEMController.csproj
+dotnet build ATEMController.csproj -p:Platform=x64 -c Release
+dotnet run --project ATEMController.csproj -p:Platform=x64 -c Release
 ```
 
 - ARM64 環境では `x64` を `ARM64` に置き換えてください。発行時は対象に応じて `win-x64` または `win-arm64` の Runtime Identifier を明示してください。
-- `Version`、`AssemblyVersion`、`FileVersion` は `AmaHunt.csproj` で同期してください。未設定の場合の初期値は `1.0.0.0` です。
+- `Version`、`AssemblyVersion`、`FileVersion` は `ATEMController.csproj` で同期してください。未設定の場合の初期値は `1.0.0.0` です。
 - バージョン更新を依頼された場合は、4要素 `a.b.c.d` の3番目の数値 `c` を1増やし、4番目の数値 `d` を `0` に戻してください（例: `1.0.0.7` → `1.0.1.0`）。
 - バージョン更新の依頼がなく、アプリのコードや機能を変更した場合は、4番目の数値 `d` を1増やしてください（例: `1.0.0.0` → `1.0.0.1`）。同じ変更で `c` を増やした場合は、`d` を追加で増やしません。
 - バージョンを更新した場合は、その番号を日本語のコミットメッセージに明記してください。
