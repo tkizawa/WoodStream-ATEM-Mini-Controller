@@ -1,0 +1,12 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <sys:String x:Key="DiscoverySearch">機器を検索</sys:String>
+    <sys:String x:Key="DiscoveryCandidates">検出候補</sys:String>
+    <sys:String x:Key="DiscoverySearching">Blackmagic機器を検索しています...</sys:String>
+    <sys:String x:Key="DiscoveryNone">機器が見つかりませんでした。IPアドレスを手動で入力してください。</sys:String>
+    <sys:String x:Key="DiscoveryFound">候補を {0} 件検出しました。ATEMを選択してください。</sys:String>
+    <sys:String x:Key="DiscoverySelected">IPアドレスを設定しました。接続するには「接続」を押してください。</sys:String>
+    <sys:String x:Key="DiscoveryError">機器の検索に失敗しました: {0}</sys:String>
+    <sys:String x:Key="DiscoveryUnknown">名前不明</sys:String>
+</ResourceDictionary>

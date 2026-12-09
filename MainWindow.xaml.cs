@@ -22,7 +22,7 @@ public partial class MainWindow : Window
     private readonly Dictionary<ushort, string> _inputNames = [];
     private IAtemSwitcher? _atem;
     private MixEffect? _mixEffect;
-    private CancellationTokenSource? _connectionCancellation;
+    private CancellationTokenSource? _operationCancellation;
     private bool _isSimulation;
     private bool _simulationPipOn;
     private ushort _programInput = 1;
@@ -78,7 +78,7 @@ public partial class MainWindow : Window
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            _connectionCancellation = timeout;
+            _operationCancellation = timeout;
             await candidate.ConnectAsync(timeout.Token);
 
             var mixEffect = candidate.State.Video.MixEffects.FirstOrDefault(effect => effect.Id == MixEffectId)
@@ -107,7 +107,7 @@ public partial class MainWindow : Window
         }
         finally
         {
-            _connectionCancellation = null;
+            _operationCancellation = null;
             SetBusy(false);
             UpdateControls();
             if (_isClosing)
@@ -211,14 +211,61 @@ public partial class MainWindow : Window
             return;
         }
 
-        HostTextBox.IsEnabled = SimulationModeCheckBox.IsChecked != true && !_isBusy;
-        ConnectButton.Content = SimulationModeCheckBox.IsChecked == true
-            ? "シミュレーション開始"
-            : "接続";
+        UpdateControls();
         SetStatus(SimulationModeCheckBox.IsChecked == true
             ? "シミュレーションモードです。開始すると実機へは接続しません。"
             : "ATEMのIPアドレスを確認して接続してください");
     }
+
+    private async void DiscoveryButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy || IsConnected || SimulationModeCheckBox.IsChecked == true)
+        {
+            return;
+        }
+
+        SetBusy(true);
+        DiscoveryResults.ItemsSource = null;
+        SetStatus(DiscoveryText("DiscoverySearching"));
+        try
+        {
+            using var cancellation = new CancellationTokenSource();
+            _operationCancellation = cancellation;
+            var devices = await AtemDiscovery.FindAsync(DiscoveryText("DiscoveryUnknown"), cancellation.Token);
+            DiscoveryResults.ItemsSource = devices;
+            SetStatus(devices.Count == 0
+                ? DiscoveryText("DiscoveryNone")
+                : string.Format(DiscoveryText("DiscoveryFound"), devices.Count));
+        }
+        catch (OperationCanceledException) when (_isClosing)
+        {
+        }
+        catch (Exception ex)
+        {
+            SetStatus(string.Format(DiscoveryText("DiscoveryError"), ex.Message), isError: true);
+        }
+        finally
+        {
+            _operationCancellation = null;
+            SetBusy(false);
+            if (_isClosing)
+            {
+                await CompletePendingCloseAsync();
+            }
+        }
+    }
+
+    private void DiscoveryResults_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_isBusy && !IsConnected && SimulationModeCheckBox.IsChecked != true
+            && DiscoveryResults.SelectedItem is DiscoveredDevice device)
+        {
+            HostTextBox.Text = device.Address;
+            SetStatus(DiscoveryText("DiscoverySelected"));
+        }
+    }
+
+    private string DiscoveryText(string key) => (string)FindResource(key);
 
     private void RefreshSwitcherState()
     {
@@ -463,6 +510,8 @@ public partial class MainWindow : Window
         var connected = IsConnected;
         HostTextBox.IsEnabled = !connected && SimulationModeCheckBox.IsChecked != true && !_isBusy;
         SimulationModeCheckBox.IsEnabled = !connected && !_isBusy;
+        DiscoveryButton.IsEnabled = !connected && SimulationModeCheckBox.IsChecked != true && !_isBusy;
+        DiscoveryResults.IsEnabled = DiscoveryButton.IsEnabled && DiscoveryResults.Items.Count > 0;
         ConnectButton.IsEnabled = !_isBusy;
         ConnectButton.Content = connected
             ? _isSimulation ? "シミュレーション終了" : "切断"
@@ -513,7 +562,7 @@ public partial class MainWindow : Window
         {
             e.Cancel = true;
             _isClosing = true;
-            _connectionCancellation?.Cancel();
+            _operationCancellation?.Cancel();
             return;
         }
 

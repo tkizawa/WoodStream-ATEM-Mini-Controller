@@ -61,6 +61,10 @@
                 BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1"
                 CornerRadius="10" Padding="16" Margin="0,0,0,18">
             <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -94,6 +98,22 @@
                         Click="ConnectButton_Click" Padding="22,10"
                         Background="#2563EB" Foreground="White" BorderThickness="0"
                         FontWeight="SemiBold" Cursor="Hand" />
+                <Grid Grid.Row="1" Grid.ColumnSpan="6" Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button x:Name="DiscoveryButton" Content="{DynamicResource DiscoverySearch}"
+                            Click="DiscoveryButton_Click" Padding="14,8"
+                            Style="{StaticResource SourceButtonStyle}" Margin="0,0,16,0" />
+                    <TextBlock Grid.Column="1" Text="{DynamicResource DiscoveryCandidates}"
+                               VerticalAlignment="Center" Margin="0,0,10,0"
+                               Foreground="{StaticResource MutedBrush}" />
+                    <ComboBox x:Name="DiscoveryResults" Grid.Column="2"
+                              VerticalContentAlignment="Center"
+                              SelectionChanged="DiscoveryResults_SelectionChanged" />
+                </Grid>
             </Grid>
         </Border>
 

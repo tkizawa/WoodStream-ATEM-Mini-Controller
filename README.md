@@ -17,6 +17,8 @@ dotnet run --project .\ATEMController.csproj
 
 アプリ上部にATEMのIPv4アドレスを入力して接続してください。ATEM Software Controlまたはスイッチャーのネットワーク設定でアドレスを確認できます。通信にはUDPポート9910を使用します。
 
+同じネットワーク上の機器を探すには、**機器を検索**を押し、検出候補からATEMを選択してください。選択するとIPアドレス欄に反映されますが、接続は「接続」を押すまで行いません。検索にはmDNS（UDP 5353）を使用するため、ネットワークやファイアウォールの設定によっては検出できません。候補にはATEM以外のBlackmagic機器が含まれる場合があります。見つからない場合はIPアドレスを手動で入力してください。
+
 ATEM実機がない場合は、IPアドレス欄の横にある**シミュレーション**をオンにして「シミュレーション開始」を押してください。仮想のCamera A / Camera B / Gameplay / Slidesを使って、Program・Previewの選択、CUT、AUTO TRANSITIONを画面上で試せます。シミュレーション中は実機へ接続・送信しません。
 
 ## 操作
@@ -29,4 +31,4 @@ ATEM実機がない場合は、IPアドレス欄の横にある**シミュレー
 
 シミュレーションではPIPのオン・オフを表示しますが、映像の合成は行いません。
 
-ATEM接続ライブラリ: [AtemSharp](https://www.nuget.org/packages/AtemSharp) (MIT)
+ライブラリ: [AtemSharp](https://www.nuget.org/packages/AtemSharp)、[Zeroconf](https://www.nuget.org/packages/Zeroconf)（いずれもMIT）
