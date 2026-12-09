@@ -12,8 +12,10 @@
 ## 起動方法
 
 ```powershell
-dotnet run --project .\ATEMController.csproj
+dotnet run --project .\ATEMController.csproj -p:Platform=x64 -c Release
 ```
+
+ARM64環境では `x64` を `ARM64` に変更してください。
 
 アプリ上部にATEMのIPv4アドレスを入力して接続してください。ATEM Software Controlまたはスイッチャーのネットワーク設定でアドレスを確認できます。通信にはUDPポート9910を使用します。
 
@@ -30,5 +32,16 @@ ATEM実機がない場合は、IPアドレス欄の横にある**シミュレー
 - **PIP ON / PIP OFF**: ピクチャーインピクチャーの表示・非表示を切り替えます。ATEM Software Controlなどでアップストリームキー1をDVEに設定し、子画面の入力・位置・大きさを事前に設定してください。このボタンはそれらの設定を変更しません。DVE以外の場合はボタンが無効になります。
 
 シミュレーションではPIPのオン・オフを表示しますが、映像の合成は行いません。
+
+## 設定
+
+IPアドレス、シミュレーションの選択、ウィンドウの位置・サイズ・最大化状態を終了時に
+`%LOCALAPPDATA%\WoodStream ATEM Mini Controller\settings.json` に保存し、次回起動時に復元します。
+画面外の位置は中央に戻します。設定を読み込めない場合は警告し、既存ファイルを上書きしません。
+表示言語はWindowsの表示言語に応じて日本語または英語を選択し、配色はWindowsのアプリのライト・ダーク設定に追従します。
+
+## ライセンス
+
+このアプリは [MIT License](LICENSE) の下で提供します。
 
 ライブラリ: [AtemSharp](https://www.nuget.org/packages/AtemSharp)、[Zeroconf](https://www.nuget.org/packages/Zeroconf)（いずれもMIT）

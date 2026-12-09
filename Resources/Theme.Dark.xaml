@@ -1,0 +1,32 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="WindowBrush" Color="#10141B" />
+    <SolidColorBrush x:Key="TextBrush" Color="#F3F4F6" />
+    <SolidColorBrush x:Key="PanelBrush" Color="#1A202B" />
+    <SolidColorBrush x:Key="PanelBorderBrush" Color="#2B3442" />
+    <SolidColorBrush x:Key="MutedBrush" Color="#9AA6B5" />
+    <SolidColorBrush x:Key="SourceBrush" Color="#252E3B" />
+    <SolidColorBrush x:Key="SourceBorderBrush" Color="#364354" />
+    <SolidColorBrush x:Key="TitleBrush" Color="#60A5FA" />
+    <SolidColorBrush x:Key="SubtleBrush" Color="#9AA6B5" />
+    <SolidColorBrush x:Key="InputBrush" Color="#111720" />
+    <SolidColorBrush x:Key="InactiveIndicatorBrush" Color="#667085" />
+    <SolidColorBrush x:Key="ProgramIndicatorBrush" Color="#EF4444" />
+    <SolidColorBrush x:Key="ProgramLabelBrush" Color="#FCA5A5" />
+    <SolidColorBrush x:Key="PreviewIndicatorBrush" Color="#22C55E" />
+    <SolidColorBrush x:Key="PreviewLabelBrush" Color="#86EFAC" />
+    <SolidColorBrush x:Key="ProgramSelectedBrush" Color="#7F232C" />
+    <SolidColorBrush x:Key="PreviewSelectedBrush" Color="#1C6944" />
+    <SolidColorBrush x:Key="ActionTextBrush" Color="White" />
+    <SolidColorBrush x:Key="CutBrush" Color="#B42332" />
+    <SolidColorBrush x:Key="AutoBrush" Color="#2563A6" />
+    <SolidColorBrush x:Key="StatusBackgroundBrush" Color="#151B24" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="#FCA5A5" />
+    <SolidColorBrush x:Key="SimulationIndicatorBrush" Color="#F59E0B" />
+    <SolidColorBrush x:Key="SimulationTextBrush" Color="#FBBF24" />
+    <SolidColorBrush x:Key="ConnectedIndicatorBrush" Color="#22C55E" />
+    <SolidColorBrush x:Key="ConnectedTextBrush" Color="#86EFAC" />
+    <SolidColorBrush x:Key="ConnectBrush" Color="#2563EB" />
+    <SolidColorBrush x:Key="PipOffBrush" Color="#344255" />
+    <SolidColorBrush x:Key="PipOnBrush" Color="#B42332" />
+</ResourceDictionary>

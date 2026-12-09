@@ -1,7 +1,11 @@
 using System.Net;
+using System.IO;
+using System.Security;
+using System.Text;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using AtemSharp;
 using AtemSharp.Commands.MixEffects;
@@ -29,6 +33,7 @@ public partial class MainWindow : Window
     private ushort _previewInput = 2;
     private bool _isBusy;
     private bool _isClosing;
+    private bool _settingsCanSave = true;
     private bool IsConnected => _isSimulation || _atem is not null;
     private UpstreamKeyer? PipKeyer =>
         _mixEffect?.UpstreamKeyers.FirstOrDefault(keyer => keyer.Id == PipKeyerId);
@@ -43,6 +48,7 @@ public partial class MainWindow : Window
         _stateTimer.Tick += (_, _) => RefreshSwitcherState();
         UpdateControls();
         UpdateBusUi();
+        LoadSettings();
     }
 
     private async void ConnectButton_Click(object sender, RoutedEventArgs e)
@@ -67,13 +73,13 @@ public partial class MainWindow : Window
         var host = HostTextBox.Text.Trim();
         if (!IPAddress.TryParse(host, out var address) || address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
         {
-            SetStatus("有効なIPv4アドレスを入力してください。", isError: true);
+            SetStatus(Text("InvalidAddress"), isError: true);
             return;
         }
 
         var candidate = new Library().CreateAtemSwitcher(address.ToString());
         SetBusy(true);
-        SetStatus($"{address} に接続しています...");
+        SetStatus(Text("Connecting", address));
 
         try
         {
@@ -82,28 +88,28 @@ public partial class MainWindow : Window
             await candidate.ConnectAsync(timeout.Token);
 
             var mixEffect = candidate.State.Video.MixEffects.FirstOrDefault(effect => effect.Id == MixEffectId)
-                ?? throw new InvalidOperationException("ATEMからMix Effectの状態を取得できませんでした。");
+                ?? throw new InvalidOperationException(Text("MissingMixEffect"));
 
             _atem = candidate;
             _mixEffect = mixEffect;
             LoadConnectedState(candidate);
             _stateTimer.Start();
             SetConnectionState(true);
-            SetStatus($"接続しました: {address}");
+            SetStatus(Text("ConnectedTo", address));
         }
         catch (OperationCanceledException)
         {
             _atem = null;
             _mixEffect = null;
             var cleanupError = await DisposeAfterFailureAsync(candidate);
-            SetStatus(CombineError("接続がタイムアウトしました。ATEMの電源、IPアドレス、ネットワークを確認してください。", cleanupError), isError: true);
+            SetStatus(CombineError(Text("ConnectionTimeout"), cleanupError), isError: true);
         }
         catch (Exception ex)
         {
             _atem = null;
             _mixEffect = null;
             var cleanupError = await DisposeAfterFailureAsync(candidate);
-            SetStatus(CombineError($"接続に失敗しました: {ex.Message}", cleanupError), isError: true);
+            SetStatus(CombineError(Text("ConnectionFailed", ex.Message), cleanupError), isError: true);
         }
         finally
         {
@@ -130,7 +136,7 @@ public partial class MainWindow : Window
             _inputNames.Clear();
             SetConnectionState(false);
             UpdateBusUi();
-            SetStatus("シミュレーションを終了しました。");
+            SetStatus(Text("SimulationStopped"));
             return;
         }
 
@@ -141,16 +147,16 @@ public partial class MainWindow : Window
         }
 
         SetBusy(true);
-        SetStatus("切断しています...");
+        SetStatus(Text("Disconnecting"));
 
         try
         {
             await atem.DisposeAsync();
-            SetStatus("切断しました。");
+            SetStatus(Text("DisconnectedStatus"));
         }
         catch (Exception ex)
         {
-            SetStatus($"切断中にエラーが発生しました: {ex.Message}", isError: true);
+            SetStatus(Text("DisconnectFailed", ex.Message), isError: true);
         }
         finally
         {
@@ -201,7 +207,7 @@ public partial class MainWindow : Window
         _inputNames[4] = "Slides";
         UpdateBusUi();
         SetConnectionState(true);
-        SetStatus("シミュレーション中です。実機には接続せず、操作を画面上で再現します。");
+        SetStatus(Text("SimulationActive"));
     }
 
     private void SimulationModeCheckBox_Changed(object sender, RoutedEventArgs e)
@@ -213,8 +219,8 @@ public partial class MainWindow : Window
 
         UpdateControls();
         SetStatus(SimulationModeCheckBox.IsChecked == true
-            ? "シミュレーションモードです。開始すると実機へは接続しません。"
-            : "ATEMのIPアドレスを確認して接続してください");
+            ? Text("SimulationReady")
+            : Text("InitialStatus"));
     }
 
     private async void DiscoveryButton_Click(object sender, RoutedEventArgs e)
@@ -265,7 +271,10 @@ public partial class MainWindow : Window
         }
     }
 
-    private string DiscoveryText(string key) => (string)FindResource(key);
+    private string DiscoveryText(string key) => Text(key);
+
+    private string Text(string key, params object[] args) =>
+        string.Format((string)FindResource(key), args);
 
     private void RefreshSwitcherState()
     {
@@ -302,7 +311,7 @@ public partial class MainWindow : Window
                 return _atem!.SendCommandAsync(command);
             },
             () => _programInput = inputId,
-            $"Programを{GetSourceLabel(inputId)}に切り替えました。");
+            Text("ProgramChanged", GetSourceLabel(inputId)));
     }
 
     private async void PreviewSource_Click(object sender, RoutedEventArgs e)
@@ -320,7 +329,7 @@ public partial class MainWindow : Window
                 return _atem!.SendCommandAsync(command);
             },
             () => _previewInput = inputId,
-            $"Previewを{GetSourceLabel(inputId)}に設定しました。");
+            Text("PreviewChanged", GetSourceLabel(inputId)));
     }
 
     private async void CutButton_Click(object sender, RoutedEventArgs e)
@@ -333,7 +342,7 @@ public partial class MainWindow : Window
         await RunControlAsync(
             _isSimulation ? null : () => _atem!.SendCommandAsync(new CutCommand(_mixEffect!)),
             _isSimulation ? SwapProgramAndPreview : null,
-            "Cutを実行しました。");
+            Text("CutExecuted"));
     }
 
     private async void AutoButton_Click(object sender, RoutedEventArgs e)
@@ -346,7 +355,7 @@ public partial class MainWindow : Window
         await RunControlAsync(
             _isSimulation ? null : () => _atem!.SendCommandAsync(new AutoTransitionCommand(_mixEffect!)),
             _isSimulation ? SwapProgramAndPreview : null,
-            "Auto Transitionを実行しました。",
+            Text("AutoExecuted"),
             simulationDelayMilliseconds: 900);
     }
 
@@ -356,7 +365,7 @@ public partial class MainWindow : Window
         {
             var turnOn = !_simulationPipOn;
             await RunControlAsync(null, () => _simulationPipOn = turnOn,
-                turnOn ? "PIPをオンにしました。" : "PIPをオフにしました。");
+                Text(turnOn ? "PipOnStatus" : "PipOffStatus"));
             return;
         }
 
@@ -364,13 +373,13 @@ public partial class MainWindow : Window
         var atem = _atem;
         if (atem is null || keyer is null || keyer.KeyType != MixEffectKeyType.DigitalVideoEffect)
         {
-            SetStatus("PIPを使うには、ATEMのアップストリームキー1をDVEに設定してください。", isError: true);
+            SetStatus(Text("PipUnavailable"), isError: true);
             UpdatePipUi();
             return;
         }
 
         var command = new MixEffectKeyOnAirCommand(keyer) { OnAir = !keyer.OnAir };
-        await RunControlAsync(() => atem.SendCommandAsync(command), null, "PIPの切り替えを送信しました。");
+        await RunControlAsync(() => atem.SendCommandAsync(command), null, Text("PipSent"));
     }
 
     private async Task RunControlAsync(
@@ -389,7 +398,7 @@ public partial class MainWindow : Window
         {
             if (_isSimulation)
             {
-                SetStatus($"シミュレーション中: {successMessage}");
+                SetStatus(Text("Simulating", successMessage));
                 await Task.Delay(simulationDelayMilliseconds);
             }
             else if (sendCommand is not null)
@@ -399,11 +408,11 @@ public partial class MainWindow : Window
 
             onSuccess?.Invoke();
             UpdateBusUi();
-            SetStatus(_isSimulation ? $"シミュレーション完了: {successMessage}" : successMessage);
+            SetStatus(_isSimulation ? Text("SimulationDone", successMessage) : successMessage);
         }
         catch (Exception ex)
         {
-            SetStatus($"操作に失敗しました: {ex.Message}", isError: true);
+            SetStatus(Text("OperationFailed", ex.Message), isError: true);
         }
         finally
         {
@@ -430,8 +439,8 @@ public partial class MainWindow : Window
 
     private void UpdateBusUi()
     {
-        ProgramCurrentText.Text = !IsConnected ? "未接続" : GetSourceLabel(_programInput);
-        PreviewCurrentText.Text = !IsConnected ? "未接続" : GetSourceLabel(_previewInput);
+        ProgramCurrentText.Text = !IsConnected ? Text("Disconnected") : GetSourceLabel(_programInput);
+        PreviewCurrentText.Text = !IsConnected ? Text("Disconnected") : GetSourceLabel(_previewInput);
 
         for (var index = 0; index < 4; index++)
         {
@@ -439,12 +448,10 @@ public partial class MainWindow : Window
             var label = GetSourceButtonLabel(source);
             _programButtons[index].Content = label;
             _previewButtons[index].Content = label;
-            _programButtons[index].Background = source == _programInput
-                ? new SolidColorBrush(Color.FromRgb(127, 35, 44))
-                : new SolidColorBrush(Color.FromRgb(37, 46, 59));
-            _previewButtons[index].Background = source == _previewInput
-                ? new SolidColorBrush(Color.FromRgb(28, 105, 68))
-                : new SolidColorBrush(Color.FromRgb(37, 46, 59));
+            _programButtons[index].SetResourceReference(Control.BackgroundProperty,
+                source == _programInput ? "ProgramSelectedBrush" : "SourceBrush");
+            _previewButtons[index].SetResourceReference(Control.BackgroundProperty,
+                source == _previewInput ? "PreviewSelectedBrush" : "SourceBrush");
         }
 
         UpdatePipUi();
@@ -456,15 +463,13 @@ public partial class MainWindow : Window
         var available = _isSimulation || (_atem is not null && keyer?.KeyType == MixEffectKeyType.DigitalVideoEffect);
         var on = _isSimulation ? _simulationPipOn : available && keyer!.OnAir;
         PipButton.Content = !available ? "PIP —" : on ? "PIP ON" : "PIP OFF";
-        PipButton.Background = on
-            ? new SolidColorBrush(Color.FromRgb(180, 35, 50))
-            : new SolidColorBrush(Color.FromRgb(37, 46, 59));
+        PipButton.SetResourceReference(Control.BackgroundProperty, on ? "PipOnBrush" : "PipOffBrush");
         PipButton.IsEnabled = available && !_isBusy;
         PipButton.ToolTip = !IsConnected
-            ? "接続またはシミュレーション開始後に使用できます。"
+            ? Text("PipDisconnectedTip")
             : available
-                ? "ピクチャーインピクチャーの表示・非表示を切り替えます。"
-                : "ATEMのアップストリームキー1をDVEに設定してください。";
+                ? Text("PipAvailableTip")
+                : Text("PipUnavailableTip");
     }
 
     private string GetSourceButtonLabel(ushort source)
@@ -485,17 +490,11 @@ public partial class MainWindow : Window
 
     private void SetConnectionState(bool connected)
     {
-        ConnectionIndicator.Fill = _isSimulation
-            ? new SolidColorBrush(Color.FromRgb(245, 158, 11))
-            : connected
-            ? new SolidColorBrush(Color.FromRgb(34, 197, 94))
-            : new SolidColorBrush(Color.FromRgb(102, 112, 133));
-        ConnectionText.Text = _isSimulation ? "SIMULATION" : connected ? "接続済み" : "未接続";
-        ConnectionText.Foreground = _isSimulation
-            ? new SolidColorBrush(Color.FromRgb(251, 191, 36))
-            : connected
-            ? new SolidColorBrush(Color.FromRgb(134, 239, 172))
-            : new SolidColorBrush(Color.FromRgb(154, 166, 181));
+        ConnectionIndicator.SetResourceReference(Shape.FillProperty, _isSimulation
+            ? "SimulationIndicatorBrush" : connected ? "ConnectedIndicatorBrush" : "InactiveIndicatorBrush");
+        ConnectionText.Text = _isSimulation ? Text("Simulation") : Text(connected ? "Connected" : "Disconnected");
+        ConnectionText.SetResourceReference(TextBlock.ForegroundProperty, _isSimulation
+            ? "SimulationTextBrush" : connected ? "ConnectedTextBrush" : "MutedBrush");
         UpdateControls();
     }
 
@@ -514,8 +513,8 @@ public partial class MainWindow : Window
         DiscoveryResults.IsEnabled = DiscoveryButton.IsEnabled && DiscoveryResults.Items.Count > 0;
         ConnectButton.IsEnabled = !_isBusy;
         ConnectButton.Content = connected
-            ? _isSimulation ? "シミュレーション終了" : "切断"
-            : SimulationModeCheckBox.IsChecked == true ? "シミュレーション開始" : "接続";
+            ? Text(_isSimulation ? "SimulationStop" : "Disconnect")
+            : Text(SimulationModeCheckBox.IsChecked == true ? "SimulationStart" : "Connect");
 
         foreach (var button in _programButtons.Concat(_previewButtons))
         {
@@ -530,12 +529,10 @@ public partial class MainWindow : Window
     private void SetStatus(string message, bool isError = false)
     {
         StatusText.Text = message;
-        StatusText.Foreground = isError
-            ? new SolidColorBrush(Color.FromRgb(252, 165, 165))
-            : new SolidColorBrush(Color.FromRgb(154, 166, 181));
+        StatusText.SetResourceReference(TextBlock.ForegroundProperty, isError ? "ErrorBrush" : "MutedBrush");
     }
 
-    private static async Task<string?> DisposeAfterFailureAsync(IAtemSwitcher atem)
+    private async Task<string?> DisposeAfterFailureAsync(IAtemSwitcher atem)
     {
         try
         {
@@ -544,7 +541,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            return $"後処理にも失敗しました: {ex.Message}";
+            return Text("CleanupFailed", ex.Message);
         }
     }
 
@@ -555,6 +552,7 @@ public partial class MainWindow : Window
     {
         if (_isClosing)
         {
+            SaveSettings();
             return;
         }
 
@@ -568,6 +566,7 @@ public partial class MainWindow : Window
 
         if (_atem is null)
         {
+            SaveSettings();
             return;
         }
 
@@ -588,7 +587,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            SetStatus($"終了時の切断でエラーが発生しました: {ex.Message}", isError: true);
+            MessageBox.Show(this, Text("ClosingDisconnectFailed", ex.Message), Title, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -596,6 +595,74 @@ public partial class MainWindow : Window
             _mixEffect = null;
             _stateTimer.Stop();
             Close();
+        }
+    }
+
+    private void LoadSettings()
+    {
+        try
+        {
+            var settings = SettingsStore.Load();
+            if (settings is null)
+            {
+                return;
+            }
+
+            HostTextBox.Text = settings.IpAddress;
+            SimulationModeCheckBox.IsChecked = settings.SimulationMode;
+            Width = settings.Width;
+            Height = settings.Height;
+
+            var visibleArea = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+                SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+            if (visibleArea.Contains(new Point(settings.Left + Math.Min(settings.Width / 2, 200), settings.Top + 15)))
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Left = settings.Left;
+                Top = settings.Top;
+            }
+            else
+            {
+                WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            }
+            if (settings.Maximized)
+            {
+                WindowState = WindowState.Maximized;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or DecoderFallbackException or NotSupportedException or SecurityException)
+        {
+            _settingsCanSave = false;
+            MessageBox.Show(this, Text("SettingsLoadFailed", ex.Message), Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void SaveSettings()
+    {
+        if (!_settingsCanSave)
+        {
+            return;
+        }
+
+        var bounds = WindowState == WindowState.Normal
+            ? new Rect(Left, Top, Width, Height)
+            : RestoreBounds;
+        try
+        {
+            SettingsStore.Save(new AppSettings
+            {
+                IpAddress = HostTextBox.Text,
+                SimulationMode = SimulationModeCheckBox.IsChecked == true,
+                Left = bounds.Left,
+                Top = bounds.Top,
+                Width = bounds.Width,
+                Height = bounds.Height,
+                Maximized = WindowState == WindowState.Maximized
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException or SecurityException)
+        {
+            MessageBox.Show(this, Text("SettingsSaveFailed", ex.Message), Title, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }
