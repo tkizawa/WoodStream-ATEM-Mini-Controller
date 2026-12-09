@@ -11,6 +11,10 @@ using AtemSharp;
 using AtemSharp.Commands.MixEffects;
 using AtemSharp.Commands.MixEffects.Key;
 using AtemSharp.Commands.MixEffects.Transition;
+using AtemSharp.Commands.Streaming;
+using AtemSharp.State.Info;
+using AtemSharp.State.Streaming;
+using AtemSharp.State.Video.InputChannel;
 using AtemSharp.State.Video.MixEffect;
 using AtemSharp.State.Video.MixEffect.UpstreamKeyer;
 
@@ -24,11 +28,14 @@ public partial class MainWindow : Window
     private readonly Button[] _previewButtons;
     private readonly DispatcherTimer _stateTimer;
     private readonly Dictionary<ushort, string> _inputNames = [];
+    private InputChannel[] _connectedInputs = [];
     private IAtemSwitcher? _atem;
     private MixEffect? _mixEffect;
     private CancellationTokenSource? _operationCancellation;
     private bool _isSimulation;
     private bool _simulationPipOn;
+    private bool _simulationStreaming;
+    private StreamingError _lastStreamingError;
     private ushort _programInput = 1;
     private ushort _previewInput = 2;
     private bool _isBusy;
@@ -163,6 +170,8 @@ public partial class MainWindow : Window
             _stateTimer.Stop();
             _atem = null;
             _mixEffect = null;
+            _lastStreamingError = StreamingError.None;
+            _connectedInputs = [];
             _inputNames.Clear();
             SetConnectionState(false);
             SetBusy(false);
@@ -177,7 +186,18 @@ public partial class MainWindow : Window
     private void LoadConnectedState(IAtemSwitcher atem)
     {
         _inputNames.Clear();
-        foreach (var input in atem.State.Video.Inputs)
+        _connectedInputs = atem.State.Video.Inputs.ToArray();
+        UpdateInputNames();
+
+        _programInput = _mixEffect!.ProgramInput;
+        _previewInput = _mixEffect.PreviewInput;
+        UpdateBusUi();
+    }
+
+    private bool UpdateInputNames()
+    {
+        var changed = false;
+        foreach (var input in _connectedInputs)
         {
             var name = input.AreNamesDefault || string.IsNullOrWhiteSpace(input.ShortName)
                 ? input.LongName
@@ -185,13 +205,18 @@ public partial class MainWindow : Window
 
             if (!string.IsNullOrWhiteSpace(name))
             {
-                _inputNames[input.InputId] = name;
+                if (!_inputNames.TryGetValue(input.InputId, out var currentName) || currentName != name)
+                {
+                    _inputNames[input.InputId] = name;
+                    changed = true;
+                }
+            }
+            else if (_inputNames.Remove(input.InputId))
+            {
+                changed = true;
             }
         }
-
-        _programInput = _mixEffect!.ProgramInput;
-        _previewInput = _mixEffect.PreviewInput;
-        UpdateBusUi();
+        return changed;
     }
 
     private void StartSimulation()
@@ -200,6 +225,7 @@ public partial class MainWindow : Window
         _programInput = 1;
         _previewInput = 2;
         _simulationPipOn = false;
+        _simulationStreaming = false;
         _inputNames.Clear();
         _inputNames[1] = "Camera A";
         _inputNames[2] = "Camera B";
@@ -271,7 +297,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private string DiscoveryText(string key) => Text(key);
+    private string DiscoveryText(string key) => (string)FindResource(key);
 
     private string Text(string key, params object[] args) =>
         string.Format((string)FindResource(key), args);
@@ -285,8 +311,16 @@ public partial class MainWindow : Window
 
         var programInput = _mixEffect.ProgramInput;
         var previewInput = _mixEffect.PreviewInput;
+        var inputNamesChanged = UpdateInputNames();
         UpdatePipUi();
-        if (programInput == _programInput && previewInput == _previewInput)
+        UpdateStreamingUi();
+        var streamingError = _atem.State.Streaming.Error;
+        if (streamingError != StreamingError.None && streamingError != _lastStreamingError)
+        {
+            SetStatus(Text("StreamingError", streamingError), isError: true);
+        }
+        _lastStreamingError = streamingError;
+        if (programInput == _programInput && previewInput == _previewInput && !inputNamesChanged)
         {
             return;
         }
@@ -310,8 +344,8 @@ public partial class MainWindow : Window
                 var command = new ProgramInputCommand(_mixEffect!) { Source = inputId };
                 return _atem!.SendCommandAsync(command);
             },
-            () => _programInput = inputId,
-            Text("ProgramChanged", GetSourceLabel(inputId)));
+            _isSimulation ? () => _programInput = inputId : null,
+            Text(_isSimulation ? "ProgramChanged" : "ProgramSent", GetSourceLabel(inputId)));
     }
 
     private async void PreviewSource_Click(object sender, RoutedEventArgs e)
@@ -328,8 +362,8 @@ public partial class MainWindow : Window
                 var command = new PreviewInputCommand(_mixEffect!) { Source = inputId };
                 return _atem!.SendCommandAsync(command);
             },
-            () => _previewInput = inputId,
-            Text("PreviewChanged", GetSourceLabel(inputId)));
+            _isSimulation ? () => _previewInput = inputId : null,
+            Text(_isSimulation ? "PreviewChanged" : "PreviewSent", GetSourceLabel(inputId)));
     }
 
     private async void CutButton_Click(object sender, RoutedEventArgs e)
@@ -363,9 +397,9 @@ public partial class MainWindow : Window
     {
         if (_isSimulation)
         {
-            var turnOn = !_simulationPipOn;
-            await RunControlAsync(null, () => _simulationPipOn = turnOn,
-                Text(turnOn ? "PipOnStatus" : "PipOffStatus"));
+            var simulationTurnOn = !_simulationPipOn;
+            await RunControlAsync(null, () => _simulationPipOn = simulationTurnOn,
+                Text(simulationTurnOn ? "PipOnStatus" : "PipOffStatus"));
             return;
         }
 
@@ -380,6 +414,37 @@ public partial class MainWindow : Window
 
         var command = new MixEffectKeyOnAirCommand(keyer) { OnAir = !keyer.OnAir };
         await RunControlAsync(() => atem.SendCommandAsync(command), null, Text("PipSent"));
+    }
+
+    private async void OnAirButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isSimulation)
+        {
+            var simulationTurnOn = !_simulationStreaming;
+            await RunControlAsync(null, () => _simulationStreaming = simulationTurnOn,
+                Text(simulationTurnOn ? "OnAirOnStatus" : "OnAirOffStatus"));
+            return;
+        }
+
+        var atem = _atem;
+        if (atem is null || !SupportsStreaming(atem))
+        {
+            SetStatus(Text("StreamingUnavailable"), isError: true);
+            UpdateStreamingUi();
+            return;
+        }
+
+        var status = atem.State.Streaming.Status;
+        if (status is not (StreamingStatus.Idle or StreamingStatus.Streaming))
+        {
+            SetStatus(Text("StreamingInProgress"), isError: true);
+            return;
+        }
+
+        var turnOn = status == StreamingStatus.Idle;
+        var command = new StreamingStatusCommand(atem.State) { IsStreaming = turnOn };
+        await RunControlAsync(() => atem.SendCommandAsync(command), null,
+            Text(turnOn ? "StreamingStartSent" : "StreamingStopSent"));
     }
 
     private async Task RunControlAsync(
@@ -455,6 +520,7 @@ public partial class MainWindow : Window
         }
 
         UpdatePipUi();
+        UpdateStreamingUi();
     }
 
     private void UpdatePipUi()
@@ -470,6 +536,34 @@ public partial class MainWindow : Window
             : available
                 ? Text("PipAvailableTip")
                 : Text("PipUnavailableTip");
+    }
+
+    private static bool SupportsStreaming(IAtemSwitcher atem) =>
+        atem.State.Info.Model is Model.MiniPro or Model.MiniProISO or Model.MiniExtreme or Model.MiniExtremeISO;
+
+    private void UpdateStreamingUi()
+    {
+        var available = _isSimulation || (_atem is not null && SupportsStreaming(_atem));
+        var status = _isSimulation
+            ? (_simulationStreaming ? StreamingStatus.Streaming : StreamingStatus.Idle)
+            : _atem?.State.Streaming.Status;
+        var on = available && status == StreamingStatus.Streaming;
+        var ready = status is StreamingStatus.Idle or StreamingStatus.Streaming;
+        OnAirButton.Content = !available ? "ON AIR —" : status switch
+        {
+            StreamingStatus.Idle => "ON AIR OFF",
+            StreamingStatus.Connecting => Text("StreamingConnecting"),
+            StreamingStatus.Streaming => "ON AIR ON",
+            StreamingStatus.Stopping => Text("StreamingStopping"),
+            _ => "ON AIR —"
+        };
+        OnAirButton.SetResourceReference(Control.BackgroundProperty, on ? "PipOnBrush" : "PipOffBrush");
+        OnAirButton.IsEnabled = available && ready && !_isBusy;
+        OnAirButton.ToolTip = !IsConnected
+            ? Text("StreamingDisconnectedTip")
+            : available
+                ? Text("OnAirAvailableTip")
+                : Text("StreamingUnavailable");
     }
 
     private string GetSourceButtonLabel(ushort source)
@@ -524,6 +618,7 @@ public partial class MainWindow : Window
         CutButton.IsEnabled = connected && !_isBusy;
         AutoButton.IsEnabled = connected && !_isBusy;
         UpdatePipUi();
+        UpdateStreamingUi();
     }
 
     private void SetStatus(string message, bool isError = false)

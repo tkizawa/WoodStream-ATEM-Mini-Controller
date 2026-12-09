@@ -197,6 +197,9 @@
             <Button x:Name="PipButton" Width="150"
                     Style="{StaticResource ActionButtonStyle}"
                     Click="PipButton_Click" />
+            <Button x:Name="OnAirButton" Content="ON AIR" Width="150"
+                    Style="{StaticResource ActionButtonStyle}"
+                    Click="OnAirButton_Click" Margin="10,0,0,0" />
         </StackPanel>
 
         <Border Grid.Row="4" Background="{DynamicResource StatusBackgroundBrush}" CornerRadius="6" Padding="10,8">
