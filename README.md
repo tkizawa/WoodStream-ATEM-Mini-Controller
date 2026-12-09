@@ -1,6 +1,7 @@
 # WoodStream ATEM Mini Controller
 
 同一ネットワーク上のBlackmagic Design ATEM Mini Proを操作するWindowsデスクトップアプリです。
+画面上部にアプリのバージョンを表示します。
 
 ## 必要な環境
 
@@ -24,5 +25,8 @@ ATEM実機がない場合は、IPアドレス欄の横にある**シミュレー
 - **PREVIEW**のHDMIボタン: Preview入力を選びます。
 - **CUT**: PreviewをProgramへ即時に切り替えます。
 - **AUTO TRANSITION**: ATEMで設定されているトランジションを実行します。
+- **PIP ON / PIP OFF**: ピクチャーインピクチャーの表示・非表示を切り替えます。ATEM Software Controlなどでアップストリームキー1をDVEに設定し、子画面の入力・位置・大きさを事前に設定してください。このボタンはそれらの設定を変更しません。DVE以外の場合はボタンが無効になります。
+
+シミュレーションではPIPのオン・オフを表示しますが、映像の合成は行いません。
 
 ATEM接続ライブラリ: [AtemSharp](https://www.nuget.org/packages/AtemSharp) (MIT)

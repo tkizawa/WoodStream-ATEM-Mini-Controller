@@ -5,14 +5,17 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using AtemSharp;
 using AtemSharp.Commands.MixEffects;
+using AtemSharp.Commands.MixEffects.Key;
 using AtemSharp.Commands.MixEffects.Transition;
 using AtemSharp.State.Video.MixEffect;
+using AtemSharp.State.Video.MixEffect.UpstreamKeyer;
 
 namespace ATEMController;
 
 public partial class MainWindow : Window
 {
     private const byte MixEffectId = 0;
+    private const byte PipKeyerId = 0;
     private readonly Button[] _programButtons;
     private readonly Button[] _previewButtons;
     private readonly DispatcherTimer _stateTimer;
@@ -21,15 +24,19 @@ public partial class MainWindow : Window
     private MixEffect? _mixEffect;
     private CancellationTokenSource? _connectionCancellation;
     private bool _isSimulation;
+    private bool _simulationPipOn;
     private ushort _programInput = 1;
     private ushort _previewInput = 2;
     private bool _isBusy;
     private bool _isClosing;
     private bool IsConnected => _isSimulation || _atem is not null;
+    private UpstreamKeyer? PipKeyer =>
+        _mixEffect?.UpstreamKeyers.FirstOrDefault(keyer => keyer.Id == PipKeyerId);
 
     public MainWindow()
     {
         InitializeComponent();
+        VersionText.Text = $"v{typeof(MainWindow).Assembly.GetName().Version}";
         _programButtons = [ProgramInput1Button, ProgramInput2Button, ProgramInput3Button, ProgramInput4Button];
         _previewButtons = [PreviewInput1Button, PreviewInput2Button, PreviewInput3Button, PreviewInput4Button];
         _stateTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
@@ -186,6 +193,7 @@ public partial class MainWindow : Window
         _isSimulation = true;
         _programInput = 1;
         _previewInput = 2;
+        _simulationPipOn = false;
         _inputNames.Clear();
         _inputNames[1] = "Camera A";
         _inputNames[2] = "Camera B";
@@ -221,6 +229,7 @@ public partial class MainWindow : Window
 
         var programInput = _mixEffect.ProgramInput;
         var previewInput = _mixEffect.PreviewInput;
+        UpdatePipUi();
         if (programInput == _programInput && previewInput == _previewInput)
         {
             return;
@@ -294,6 +303,29 @@ public partial class MainWindow : Window
             simulationDelayMilliseconds: 900);
     }
 
+    private async void PipButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isSimulation)
+        {
+            var turnOn = !_simulationPipOn;
+            await RunControlAsync(null, () => _simulationPipOn = turnOn,
+                turnOn ? "PIPをオンにしました。" : "PIPをオフにしました。");
+            return;
+        }
+
+        var keyer = PipKeyer;
+        var atem = _atem;
+        if (atem is null || keyer is null || keyer.KeyType != MixEffectKeyType.DigitalVideoEffect)
+        {
+            SetStatus("PIPを使うには、ATEMのアップストリームキー1をDVEに設定してください。", isError: true);
+            UpdatePipUi();
+            return;
+        }
+
+        var command = new MixEffectKeyOnAirCommand(keyer) { OnAir = !keyer.OnAir };
+        await RunControlAsync(() => atem.SendCommandAsync(command), null, "PIPの切り替えを送信しました。");
+    }
+
     private async Task RunControlAsync(
         Func<Task>? sendCommand,
         Action? onSuccess,
@@ -351,8 +383,8 @@ public partial class MainWindow : Window
 
     private void UpdateBusUi()
     {
-        ProgramCurrentText.Text = _atem is null ? "未接続" : GetSourceLabel(_programInput);
-        PreviewCurrentText.Text = _atem is null ? "未接続" : GetSourceLabel(_previewInput);
+        ProgramCurrentText.Text = !IsConnected ? "未接続" : GetSourceLabel(_programInput);
+        PreviewCurrentText.Text = !IsConnected ? "未接続" : GetSourceLabel(_previewInput);
 
         for (var index = 0; index < 4; index++)
         {
@@ -367,6 +399,25 @@ public partial class MainWindow : Window
                 ? new SolidColorBrush(Color.FromRgb(28, 105, 68))
                 : new SolidColorBrush(Color.FromRgb(37, 46, 59));
         }
+
+        UpdatePipUi();
+    }
+
+    private void UpdatePipUi()
+    {
+        var keyer = PipKeyer;
+        var available = _isSimulation || (_atem is not null && keyer?.KeyType == MixEffectKeyType.DigitalVideoEffect);
+        var on = _isSimulation ? _simulationPipOn : available && keyer!.OnAir;
+        PipButton.Content = !available ? "PIP —" : on ? "PIP ON" : "PIP OFF";
+        PipButton.Background = on
+            ? new SolidColorBrush(Color.FromRgb(180, 35, 50))
+            : new SolidColorBrush(Color.FromRgb(37, 46, 59));
+        PipButton.IsEnabled = available && !_isBusy;
+        PipButton.ToolTip = !IsConnected
+            ? "接続またはシミュレーション開始後に使用できます。"
+            : available
+                ? "ピクチャーインピクチャーの表示・非表示を切り替えます。"
+                : "ATEMのアップストリームキー1をDVEに設定してください。";
     }
 
     private string GetSourceButtonLabel(ushort source)
@@ -424,6 +475,7 @@ public partial class MainWindow : Window
 
         CutButton.IsEnabled = connected && !_isBusy;
         AutoButton.IsEnabled = connected && !_isBusy;
+        UpdatePipUi();
     }
 
     private void SetStatus(string message, bool isError = false)

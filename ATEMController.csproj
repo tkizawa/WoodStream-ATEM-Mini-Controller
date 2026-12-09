@@ -8,6 +8,9 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>WoodStreamATEMMiniController</AssemblyName>
     <Product>WoodStream ATEM Mini Controller</Product>
+    <Version>1.0.0.2</Version>
+    <AssemblyVersion>1.0.0.2</AssemblyVersion>
+    <FileVersion>1.0.0.2</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>

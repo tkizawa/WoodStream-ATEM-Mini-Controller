@@ -45,8 +45,13 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="0,0,0,20">
-            <TextBlock Text="WoodStream ATEM Mini Controller" FontSize="24" FontWeight="Bold"
-                       Foreground="#60A5FA" />
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="WoodStream ATEM Mini Controller" FontSize="24" FontWeight="Bold"
+                           Foreground="#60A5FA" />
+                <TextBlock x:Name="VersionText" FontSize="12"
+                           Foreground="{StaticResource MutedBrush}"
+                           VerticalAlignment="Bottom" Margin="10,0,0,3" />
+            </StackPanel>
             <TextBlock Text="同一ネットワーク上のATEM Mini Proを操作します"
                        FontSize="13" Foreground="{StaticResource MutedBrush}"
                        Margin="0,6,0,0" />
@@ -170,7 +175,10 @@
                     Click="CutButton_Click" Margin="0,0,10,0" />
             <Button x:Name="AutoButton" Content="AUTO TRANSITION" Width="230"
                     Background="#2563A6" Style="{StaticResource ActionButtonStyle}"
-                    Click="AutoButton_Click" />
+                    Click="AutoButton_Click" Margin="0,0,10,0" />
+            <Button x:Name="PipButton" Width="150"
+                    Style="{StaticResource ActionButtonStyle}"
+                    Click="PipButton_Click" />
         </StackPanel>
 
         <Border Grid.Row="4" Background="#151B24" CornerRadius="6" Padding="10,8">
