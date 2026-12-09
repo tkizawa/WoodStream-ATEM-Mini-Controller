@@ -1,0 +1,182 @@
+<Window x:Class="ATEMController.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WoodStream ATEM Mini Controller"
+        Width="1000"
+        Height="720"
+        MinWidth="800"
+        MinHeight="620"
+        Background="#10141B"
+        Foreground="#F3F4F6"
+        FontFamily="Segoe UI"
+        Closing="Window_Closing">
+    <Window.Resources>
+        <SolidColorBrush x:Key="PanelBrush" Color="#1A202B" />
+        <SolidColorBrush x:Key="PanelBorderBrush" Color="#2B3442" />
+        <SolidColorBrush x:Key="MutedBrush" Color="#9AA6B5" />
+        <Style x:Key="SourceButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#252E3B" />
+            <Setter Property="Foreground" Value="#F3F4F6" />
+            <Setter Property="BorderBrush" Value="#364354" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="12,14" />
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style x:Key="ActionButtonStyle" TargetType="Button">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="24,16" />
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="28">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,20">
+            <TextBlock Text="WoodStream ATEM Mini Controller" FontSize="24" FontWeight="Bold"
+                       Foreground="#60A5FA" />
+            <TextBlock Text="同一ネットワーク上のATEM Mini Proを操作します"
+                       FontSize="13" Foreground="{StaticResource MutedBrush}"
+                       Margin="0,6,0,0" />
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1"
+                CornerRadius="10" Padding="16" Margin="0,0,0,18">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,18,0">
+                    <TextBlock Text="ATEM IPアドレス" FontSize="12"
+                               Foreground="{StaticResource MutedBrush}" />
+                    <TextBlock Text="UDP 9910" FontSize="11" Margin="0,4,0,0"
+                               Foreground="#778394" />
+                </StackPanel>
+                <TextBox x:Name="HostTextBox" Grid.Column="1" Text="192.168.10.240"
+                         VerticalContentAlignment="Center" FontSize="15"
+                         Padding="10,8" Background="#111720" Foreground="#F3F4F6"
+                         BorderBrush="#364354" BorderThickness="1"
+                         Margin="0,0,12,0" />
+                <CheckBox x:Name="SimulationModeCheckBox" Grid.Column="2"
+                          Content="シミュレーション" VerticalAlignment="Center"
+                          Margin="0,0,16,0" Foreground="#FBBF24"
+                          Checked="SimulationModeCheckBox_Changed"
+                          Unchecked="SimulationModeCheckBox_Changed" />
+                <Ellipse x:Name="ConnectionIndicator" Grid.Column="3" Width="9" Height="9"
+                         Fill="#667085" VerticalAlignment="Center" Margin="0,0,9,0" />
+                <TextBlock x:Name="ConnectionText" Grid.Column="4" Text="未接続"
+                           VerticalAlignment="Center" Margin="0,0,16,0"
+                           Foreground="{StaticResource MutedBrush}" />
+                <Button x:Name="ConnectButton" Grid.Column="5" Content="接続"
+                        Click="ConnectButton_Click" Padding="22,10"
+                        Background="#2563EB" Foreground="White" BorderThickness="0"
+                        FontWeight="SemiBold" Cursor="Hand" />
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="{StaticResource PanelBrush}"
+                    BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1"
+                    CornerRadius="10" Padding="18" Margin="0,0,9,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Width="8" Height="8" Fill="#EF4444" Margin="0,0,8,0" />
+                        <TextBlock Text="PROGRAM" FontSize="13" FontWeight="Bold"
+                                   Foreground="#FCA5A5" />
+                        <TextBlock Text="  ON AIR" FontSize="11"
+                                   Foreground="{StaticResource MutedBrush}" />
+                    </StackPanel>
+                    <TextBlock x:Name="ProgramCurrentText" Grid.Row="1"
+                               Text="未接続" FontSize="20" FontWeight="SemiBold"
+                               Margin="0,8,0,12" />
+                    <UniformGrid Grid.Row="2" Columns="2" VerticalAlignment="Top">
+                        <Button x:Name="ProgramInput1Button" Tag="1" Content="HDMI 1"
+                                Style="{StaticResource SourceButtonStyle}" Click="ProgramSource_Click" />
+                        <Button x:Name="ProgramInput2Button" Tag="2" Content="HDMI 2"
+                                Style="{StaticResource SourceButtonStyle}" Click="ProgramSource_Click" />
+                        <Button x:Name="ProgramInput3Button" Tag="3" Content="HDMI 3"
+                                Style="{StaticResource SourceButtonStyle}" Click="ProgramSource_Click" />
+                        <Button x:Name="ProgramInput4Button" Tag="4" Content="HDMI 4"
+                                Style="{StaticResource SourceButtonStyle}" Click="ProgramSource_Click" />
+                    </UniformGrid>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Background="{StaticResource PanelBrush}"
+                    BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1"
+                    CornerRadius="10" Padding="18" Margin="9,0,0,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Width="8" Height="8" Fill="#22C55E" Margin="0,0,8,0" />
+                        <TextBlock Text="PREVIEW" FontSize="13" FontWeight="Bold"
+                                   Foreground="#86EFAC" />
+                        <TextBlock Text="  NEXT" FontSize="11"
+                                   Foreground="{StaticResource MutedBrush}" />
+                    </StackPanel>
+                    <TextBlock x:Name="PreviewCurrentText" Grid.Row="1"
+                               Text="未接続" FontSize="20" FontWeight="SemiBold"
+                               Margin="0,8,0,12" />
+                    <UniformGrid Grid.Row="2" Columns="2" VerticalAlignment="Top">
+                        <Button x:Name="PreviewInput1Button" Tag="1" Content="HDMI 1"
+                                Style="{StaticResource SourceButtonStyle}" Click="PreviewSource_Click" />
+                        <Button x:Name="PreviewInput2Button" Tag="2" Content="HDMI 2"
+                                Style="{StaticResource SourceButtonStyle}" Click="PreviewSource_Click" />
+                        <Button x:Name="PreviewInput3Button" Tag="3" Content="HDMI 3"
+                                Style="{StaticResource SourceButtonStyle}" Click="PreviewSource_Click" />
+                        <Button x:Name="PreviewInput4Button" Tag="4" Content="HDMI 4"
+                                Style="{StaticResource SourceButtonStyle}" Click="PreviewSource_Click" />
+                    </UniformGrid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center"
+                    Margin="0,18,0,12">
+            <Button x:Name="CutButton" Content="CUT" Width="150"
+                    Background="#B42332" Style="{StaticResource ActionButtonStyle}"
+                    Click="CutButton_Click" Margin="0,0,10,0" />
+            <Button x:Name="AutoButton" Content="AUTO TRANSITION" Width="230"
+                    Background="#2563A6" Style="{StaticResource ActionButtonStyle}"
+                    Click="AutoButton_Click" />
+        </StackPanel>
+
+        <Border Grid.Row="4" Background="#151B24" CornerRadius="6" Padding="10,8">
+            <TextBlock x:Name="StatusText" Text="ATEMのIPアドレスを確認して接続してください"
+                       Foreground="{StaticResource MutedBrush}" FontSize="12"
+                       TextWrapping="Wrap" />
+        </Border>
+    </Grid>
+</Window>
